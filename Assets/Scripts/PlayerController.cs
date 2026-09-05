@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+
 public class PlayerController : MonoBehaviour
 {
     Rigidbody2D _rb;
@@ -8,6 +9,12 @@ public class PlayerController : MonoBehaviour
     [SerializeField] SpriteRenderer _characterBody;
     [SerializeField] float movementSpeed;
     [SerializeField] int playerHealth;
+
+    [SerializeField] AudioClip _footstep;
+    [SerializeField] AudioClip _deathsound;
+
+    float _nextFootstepAudio = 0f;
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     private bool isAlive = true;
     void Start()
@@ -18,9 +25,14 @@ public class PlayerController : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
+        HandlePlayerMovement();
 
-            HandlePlayerMovement();
+        if (isAlive)
+        {
+            
             checkHitpoints();
+        }
+            
      
     }
 
@@ -35,6 +47,11 @@ public class PlayerController : MonoBehaviour
 
         bool characterIsWalking = movement.magnitude > 0f;
         _animator.SetBool("isWalking", characterIsWalking);
+        if (characterIsWalking)
+        {
+            handleWalkingSounds();
+        }
+        
         if (isAlive)
         {
             bool flipSprite = movement.x < 0f;
@@ -56,8 +73,18 @@ public class PlayerController : MonoBehaviour
         {
             isAlive = false;
             _animator.SetBool("isDead", true);
-            
+            AudioManager.Instance.PlayAudio(_deathsound, AudioManager.SoundType.SFX, 1f, false);
+
         }
 
+    }
+    private void handleWalkingSounds()
+    {
+        if (Time.time >= _nextFootstepAudio && isAlive)
+        {
+            AudioManager.Instance.PlayAudio(_footstep, AudioManager.SoundType.SFX, 1f, false);
+            float audioFrequency = _animator.GetCurrentAnimatorClipInfo(0)[0].clip.length / 1.5f;
+            _nextFootstepAudio = Time.time + audioFrequency;
+        }
     }
 }
