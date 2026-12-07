@@ -1,43 +1,61 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-
 public class PlayerController : MonoBehaviour
 {
     Rigidbody2D _rb;
+    EntityHealth _entityHealth; // Lisätty viittaus EntityHealth-komponenttiin
+    
     [SerializeField] Animator _animator;
     [SerializeField] SpriteRenderer _characterBody;
     [SerializeField] float movementSpeed;
-    [SerializeField] int playerHealth;
 
     [SerializeField] AudioClip _footstep;
     [SerializeField] AudioClip _deathsound;
+    [SerializeField] GameObject _gun;
+    [SerializeField] Timer _timer;
 
     float _nextFootstepAudio = 0f;
-
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+    private bool _facingLeft = false;
     private bool isAlive = true;
-    void Start()
+
+    void Awake()
     {
-        _rb = gameObject.GetComponent<Rigidbody2D>();
+        _rb = GetComponent<Rigidbody2D>();
+        _entityHealth = GetComponent<EntityHealth>();
+        
     }
 
-    // Update is called once per frame
+    void OnEnable()
+    {
+        if (_entityHealth != null)
+        {
+            _entityHealth.OnDeath += HandleDeath;
+        }
+    }
+
+    void OnDisable()
+    {
+        if (_entityHealth != null)
+        {
+            _entityHealth.OnDeath -= HandleDeath;
+        }
+    }
+
     void Update()
     {
         HandlePlayerMovement();
-
-        if (isAlive)
-        {
-            
-            checkHitpoints();
-        }
-            
-     
     }
 
     private void HandlePlayerMovement()
     {
+        if (!isAlive)
+        {
+            _rb.linearVelocity = Vector2.zero;
+            _animator.SetBool("isWalking", false);
+            return;
+        }
+
         float moveHorizontal = Input.GetAxis("Horizontal");
         float moveVertical = Input.GetAxis("Vertical");
 
@@ -51,33 +69,43 @@ public class PlayerController : MonoBehaviour
         {
             handleWalkingSounds();
         }
-        
-        if (isAlive)
-        {
-            bool flipSprite = movement.x < 0f;
-            _characterBody.flipX = flipSprite;
-        }
-        if (isAlive == false)
-        {
-            movementSpeed = 0f;
 
+        if (movement.x < 0f)
+        {
+            _facingLeft = true;
         }
+        else if (movement.x > 0f)
+        {
+            _facingLeft = false;
+        }
+
+        _characterBody.flipX = _facingLeft;
     }
-    private void checkHitpoints()
+
+    // Tämä suoritetaan automaattisesti heti kun EntityHealth ilmoittaa kuolemasta
+    private void HandleDeath()
     {
-        if (Keyboard.current.eKey.wasPressedThisFrame)
-        {
-            playerHealth--;
-        }
-        if (playerHealth < 1)
-        {
-            isAlive = false;
-            _animator.SetBool("isDead", true);
-            AudioManager.Instance.PlayAudio(_deathsound, AudioManager.SoundType.SFX, 1f, false);
+        if (!isAlive) return; // Estää kuoleman laukeamisen kahdesti
 
+        isAlive = false;
+        
+        _rb.linearVelocity = Vector2.zero;
+        _animator.SetBool("isWalking", false);
+        _animator.SetBool("isDead", true);
+        AudioManager.Instance.PlayAudio(_deathsound, AudioManager.SoundType.SFX, 1f, false);
+        if (_timer != null)
+        {
+            _timer.StopTimer();
         }
 
+
+        if (_gun != null)
+        {
+            Destroy(_gun);
+        }
+        GameManager.Instance.GameOver();
     }
+
     private void handleWalkingSounds()
     {
         if (Time.time >= _nextFootstepAudio && isAlive)
